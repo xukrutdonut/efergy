@@ -1,0 +1,16 @@
+[Unit]
+Description=Efergy E2 Wine Bridge
+After=network.target
+
+[Service]
+Type=simple
+User=arkantu
+WorkingDirectory=/home/arkantu/docker/efergy
+Environment="DISPLAY=:0"
+Environment="MQTT_BROKER=localhost"
+ExecStart=/usr/bin/python3 /home/arkantu/docker/efergy/efergy_wine_bridge.py -m ${MQTT_BROKER}
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  efergy-mqtt:
+    build: .
+    container_name: efergy-mqtt-bridge
+    restart: unless-stopped
+    devices:
+      - /dev/ttyUSB0:/dev/ttyUSB0
+    environment:
+      - MQTT_BROKER=homeassistant.local  # Cambia esto a tu broker MQTT
+      - MQTT_PORT=1883
+      - MQTT_USER=                        # Usuario MQTT (opcional)
+      - MQTT_PASSWORD=                    # Contraseña MQTT (opcional)
+      - SERIAL_PORT=/dev/ttyUSB0
+      - DEVICE_NAME=efergy_e2
+      - READ_INTERVAL=1
+    network_mode: host

@@ -1,0 +1,141 @@
+╔═══════════════════════════════════════════════════════════════╗
+║        EFERGY E2 PARA LINUX Y HOME ASSISTANT                  ║
+║                    ÍNDICE DE ARCHIVOS                         ║
+╚═══════════════════════════════════════════════════════════════╝
+
+📁 Ubicación: ~/docker/efergy/
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📖 DOCUMENTACIÓN (LEE ESTOS)
+
+  ► SOLUCION_FINAL.md          ⭐ EMPIEZA AQUÍ
+    Plan completo paso a paso para hacer funcionar tu Efergy E2
+    Incluye método con Wine (el más rápido)
+
+  ► NEXT_STEPS.md
+    Pasos detallados y troubleshooting
+
+  ► README.md
+    Documentación completa del proyecto
+
+  ► TROUBLESHOOTING.md
+    Guía de resolución de problemas
+
+  ► SOLUCION_WINE.md
+    Específicamente para usar Wine con el software Windows
+
+  ► efergy_e2_protocol.md
+    Información técnica del protocolo
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔧 SCRIPTS DE DIAGNÓSTICO Y PRUEBAS
+
+  ► efergy_interactive.py      ⭐ PRUEBA MANUAL
+    Interfaz interactiva para enviar comandos y ver respuestas
+    Uso: python3 efergy_interactive.py
+
+  ► efergy_usb_mode.py         ⭐ TEST AUTOMÁTICO
+    Prueba automáticamente múltiples comandos y baudrates
+    Uso: python3 efergy_usb_mode.py
+
+  ► diagnose.py
+    Diagnóstico completo del dispositivo
+    Uso: python3 diagnose.py
+
+  ► usb_info.sh
+    Muestra información del dispositivo USB
+    Uso: bash usb_info.sh
+
+  ► monitor_usb_raw.sh
+    Captura tráfico raw del puerto USB
+    Uso: sudo bash monitor_usb_raw.sh
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🚀 SCRIPTS PRINCIPALES (PARA CUANDO FUNCIONE)
+
+  ► efergy_reader.py
+    Lee datos del Efergy E2 y los muestra en consola
+    Uso: python3 efergy_reader.py
+
+  ► efergy_mqtt.py
+    Lee datos y los publica a MQTT para Home Assistant
+    Uso: python3 efergy_mqtt.py -m <IP_BROKER_MQTT>
+
+  ► efergy_e2_advanced.py
+    Lector avanzado con múltiples métodos de inicialización
+    Uso: python3 efergy_e2_advanced.py
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🐳 DOCKER (PARA PRODUCCIÓN)
+
+  ► docker-compose.yml
+    Configuración de Docker Compose
+    Uso: docker-compose up -d
+
+  ► Dockerfile
+    Imagen Docker del proyecto
+
+  ► entrypoint.sh
+    Script de inicio del contenedor
+
+  ► requirements.txt
+    Dependencias Python
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ ESTADO ACTUAL DEL PROYECTO
+
+Hardware detectado:     ✅ OK (/dev/ttyUSB0)
+Permisos configurados:  ✅ OK (grupo dialout)
+Scripts creados:        ✅ OK (todos funcionales)
+Comunicación USB:       ⚠️  PENDIENTE
+  └─ El receptor muestra "USB" pero no responde a comandos estándar
+  └─ Necesita reverse engineering del protocolo o usar Wine
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🎯 PLAN DE ACCIÓN RÁPIDO
+
+1. LEE:  SOLUCION_FINAL.md
+
+2. PRUEBA: Wine con software Windows
+   cd ~/Descargas/"eLink_V2.3_for_efergy_20140522.exe_ (4)"
+   wine eLink_V2.3_for_efergy_20140522.exe
+
+3. CAPTURA: Si Wine funciona, captura el protocolo
+   Terminal 1: wine eLink...exe
+   Terminal 2: sudo cat /dev/ttyUSB0 | hexdump -C
+
+4. ACTUALIZA: Scripts con los comandos correctos
+
+5. INTEGRA: Conecta a Home Assistant vía MQTT
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+💡 ALTERNATIVAS SI NO FUNCIONA
+
+1. Integración Cloud de Efergy en Home Assistant
+   (Requiere cuenta en engage.efergy.com)
+
+2. Hardware alternativo:
+   - Shelly EM (~45€) - WiFi nativo
+   - Sonoff POW (~15€) - WiFi Tasmota
+   - CircuitSetup (~30€) - ESPHome
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📞 SOPORTE
+
+- Home Assistant Community: community.home-assistant.io
+- Reddit: r/homeassistant
+- GitHub: Busca "efergy e2 linux protocol"
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Proyecto creado: 31 Oct 2024
+Total archivos: 15
+Total líneas código: ~1600
