@@ -1,17 +1,8 @@
-FROM python:3.11-slim
+FROM python:3.12-slim-bookworm
+
+RUN pip install --no-cache-dir pyserial
 
 WORKDIR /app
+COPY efergy_e2_ha.py .
 
-# Install dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy application files
-COPY efergy_reader.py .
-COPY efergy_mqtt.py .
-COPY entrypoint.sh .
-
-RUN chmod +x entrypoint.sh
-
-# Run the bridge
-ENTRYPOINT ["/app/entrypoint.sh"]
+ENTRYPOINT ["python3", "/app/efergy_e2_ha.py"]

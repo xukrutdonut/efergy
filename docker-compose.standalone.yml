@@ -1,0 +1,22 @@
+version: "3.8"
+
+services:
+  efergy-e2:
+    image: 192.168.0.101:5555/efergy-e2:latest
+    restart: unless-stopped
+    devices:
+      - /dev/ttyUSB0:/dev/ttyUSB0
+    privileged: true
+    command:
+      - "--port"
+      - "/dev/ttyUSB0"
+      - "--ha-url"
+      - "http://192.168.0.193:8123"
+      - "--ha-token"
+      - "REDACTED_TOKEN"
+      - "--voltage"
+      - "230"
+      - "--debug"
+
+# Deploy with: docker compose -f docker-compose.standalone.yml up -d
+# On the NAS (192.168.0.193) directly, NOT via swarm

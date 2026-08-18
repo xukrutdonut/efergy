@@ -124,42 +124,12 @@ def get_datetime(ser):
 
 # ─── HA REST API ──────────────────────────────────────────────
 import threading
-import socket
 from concurrent.futures import ThreadPoolExecutor
-from http.client import HTTPConnection
 
-_executor = ThreadPoolExecutor(max_workers=8)
-
-# Forzar bind a la IP correcta (Python puede elegir otra interfaz con tantas bridges Docker)
-_SOURCE_IP = None
-
-def _detect_source_ip():
-    """Detecta la IP source para llegar a HA."""
-    global _SOURCE_IP
-    if _SOURCE_IP:
-        return _SOURCE_IP
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(('192.168.0.193', 8123))
-        _SOURCE_IP = s.getsockname()[0]
-        s.close()
-        log.info(f"Source IP para HA: {_SOURCE_IP}")
-    except Exception:
-        _SOURCE_IP = '192.168.0.100'
-    return _SOURCE_IP
-
-class BoundHTTPConnection(HTTPConnection):
-    """HTTPConnection que hace bind a una IP source específica."""
-    def connect(self):
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.sock.settimeout(self.timeout)
-        self.sock.bind((_detect_source_ip(), 0))
-        self.sock.connect((self.host, self.port))
-        if self._tunnel_host:
-            self._tunnel()
+_executor = ThreadPoolExecutor(max_workers=4)
 
 def ha_post_state(entity_id, value, attrs=None, friendly_name=None):
-    """Publica un estado via REST API de HA usando curl (Python socket tiene problemas de ruta)."""
+    """Publica un estado via REST API de HA usando urllib nativo."""
     body = {'state': f'{value:.2f}' if isinstance(value, float) else str(value)}
     if attrs:
         body['attributes'] = attrs
@@ -167,21 +137,21 @@ def ha_post_state(entity_id, value, attrs=None, friendly_name=None):
         if 'attributes' not in body:
             body['attributes'] = {}
         body['attributes']['friendly_name'] = friendly_name
-    data = json.dumps(body)
-
-    import subprocess
+    data = json.dumps(body).encode('utf-8')
     try:
-        r = subprocess.run(
-            ['curl', '-s', '-m', '8', '--interface', '192.168.0.100', '-X', 'POST',
-             '-H', f'Authorization: Bearer {HA_TOKEN}',
-             '-H', 'Content-Type: application/json',
-             '-d', data,
-             f'{HA_URL}/api/states/{entity_id}'],
-            capture_output=True, text=True, timeout=10)
-        if r.returncode == 0:
-            return True
-        log.error(f"HA API curl error {entity_id}: exit={r.returncode}")
-        return False
+        req = urllib.request.Request(
+            f'{HA_URL}/api/states/{entity_id}',
+            data=data,
+            headers={
+                'Authorization': f'Bearer {HA_TOKEN}',
+                'Content-Type': 'application/json',
+            },
+            method='POST')
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            if resp.status == 200:
+                return True
+            log.error(f"HA API {entity_id}: HTTP {resp.status}")
+            return False
     except Exception as e:
         log.error(f"HA API error {entity_id}: {e}")
         return False
@@ -210,7 +180,7 @@ def open_serial():
     return None
 
 def main():
-    global running, HA_URL, HA_TOKEN, VOLTAGE, POLL_INTERVAL
+    global running, HA_URL, HA_TOKEN, VOLTAGE, POLL_INTERVAL, PORT
     signal.signal(signal.SIGTERM, signal_handler)
     signal.signal(signal.SIGINT, signal_handler)
 
@@ -230,13 +200,13 @@ def main():
     HA_TOKEN = args.ha_token
     VOLTAGE = args.voltage
     POLL_INTERVAL = args.poll_interval
-    port = args.port
+    PORT = args.port
 
     if not HA_TOKEN:
         log.error("Falta HA_TOKEN. Crea un Long-Lived Access Token en HA y pasa --ha-token=xxx")
         sys.exit(1)
 
-    log.info(f"Efergy E2 HA daemon | puerto={port} HA={HA_URL}")
+    log.info(f"Efergy E2 HA daemon | puerto={PORT} HA={HA_URL}")
     log.info(f"Voltaje={VOLTAGE}V | poll={POLL_INTERVAL}s | keepalive={KEEPALIVE_INTERVAL}s")
 
     ser = None
