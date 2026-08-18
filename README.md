@@ -1,250 +1,95 @@
-# Efergy E2 para Linux y Home Assistant
+# Efergy E2 Classic - Lector USB Linux
 
-Este proyecto permite leer datos de consumo eléctrico del **Efergy E2** en Linux y exponerlos a **Home Assistant** mediante MQTT.
+Ingenieria inversa del protocolo USB del medidor de consumo electrico 
+Efergy E2 Classic. Lee datos de consumo en tiempo real via el puerto 
+serie USB (FTDI FT232 / SIL 2104).
 
-## ⚠️ Estado Actual
+## Estado
 
-El Efergy E2 está conectado (detectado en `/dev/ttyUSB0`) pero aún no responde a los comandos de inicialización estándar. Se han creado varios scripts de diagnóstico y prueba para identificar el protocolo correcto.
-
-## Características
-
-- ✅ Lectura en tiempo real del Efergy E2 via USB
-- ✅ Publicación a MQTT con autodiscovery de Home Assistant
-- ✅ Soporte para Docker
-- ✅ Sensores: Potencia (W), Corriente (A), Energía (kWh)
+- **Protocolo descifrado** del firmware del PIC16F1939
+- **Baudrate confirmado**: 19200 8N1
+- **Framing**: comandos "EL" (0x45 0x4C + cmd + param)
+- **Lector Python funcional** con keepalive y auto-reconexion
+- **Pendiente**: validacion empirica con hardware real
 
 ## Requisitos
 
-- Efergy E2 conectado via USB (`/dev/ttyUSB0`)
-- Python 3.7+ o Docker
-- Broker MQTT (Mosquitto, etc.)
-- Home Assistant con MQTT configurado
+```bash
+pip install pyserial
+```
 
-## Próximos pasos para activar el dispositivo
-
-### Opción 1: Usar el script interactivo (RECOMENDADO)
-
-El script interactivo te permite probar diferentes comandos manualmente:
+El usuario debe estar en el grupo `dialout` o tener acceso a `/dev/ttyUSB0`:
 
 ```bash
-python3 efergy_interactive.py /dev/ttyUSB0 19200
+sudo usermod -aG dialout $USER
+# cerrar sesion y reabrir
 ```
 
-Comandos a probar:
-- `init` - Envía secuencia completa de inicialización
-- `a55a` - Wake up command
-- `01` - Start transmission
-- `51` - Request data
-- `dtr on` / `dtr off` - Toggle DTR line
-- `rts on` / `rts off` - Toggle RTS line
-
-### Opción 2: Diagnóstico avanzado
+## Uso
 
 ```bash
-python3 efergy_e2_advanced.py /dev/ttyUSB0
+# Monitor de consumo en tiempo real
+python3 efergy_e2_reader.py
+
+# Escanear todos los comandos (depuracion)
+python3 efergy_e2_reader.py --scan
+
+# Escucha pasiva (sniff sin enviar comandos)
+python3 efergy_e2_reader.py --raw
+
+# Con debug (ver TX/RX)
+python3 efergy_e2_reader.py --debug
+
+# Otro puerto o voltaje
+python3 efergy_e2_reader.py /dev/ttyUSB1 -v 230
+
+# Monitor durante 60 segundos
+python3 efergy_e2_reader.py -t 60
 ```
 
-Prueba automáticamente varios baudrates y secuencias de inicialización.
+## Protocolo descubierto
 
-### Opción 3: Reverse engineering del exe de Windows
+Ver `PROTOCOLO_FIRMWARE.md` para el analisis completo del firmware.
 
-El ejecutable está en `~/Descargas/eLink_V2.3_for_efergy_20140522.exe_*/`. Opciones:
+### Resumen
 
-1. **Ejecutar en Windows con USBPcap/Wireshark:**
-   - Capturar tráfico USB mientras el software oficial lee datos
-   - Identificar la secuencia exacta de inicialización
-   
-2. **Usar Wine + USB passthrough:**
-   ```bash
-   wine ~/Descargas/eLink*.exe
-   ```
+```
+Comando:  [0x45][0x4C][cmd][param]   (framing "EL")
+Respuesta: [0x45][0x4C][cmd][param][d1][d2][d3][d4][d5]
 
-3. **Decompilador/Debugger:**
-   - Usar herramientas como x64dbg o IDA para analizar el binario
-   - Buscar funciones de comunicación serial/USB
-
-### Opción 4: Verificar si el transmisor está activo
-
-El Efergy E2 tiene dos partes:
-- **Receptor USB** (lo que está conectado)
-- **Transmisor inalámbrico** (en el cuadro eléctrico)
-
-Verificar:
-- ¿El transmisor tiene pilas nuevas?
-- ¿El LED del transmisor parpadea?
-- ¿Está en rango del receptor (< 30m)?
-- ¿Está correctamente instalado rodeando un cable de fase?
-
-## Instalación
-
-### Opción 1: Uso directo con Python
-
-1. Instalar dependencias:
-```bash
-pip3 install -r requirements.txt
+Comando 0x00 param 0x0F: datos instantaneos (9 bytes respuesta)
+Comando 0x01: leer almacenado
+Comando 0x07: leer configuracion
 ```
 
-2. Verificar que el usuario tenga acceso al puerto serial:
-```bash
-sudo usermod -a -G dialout $USER
-# Cerrar sesión y volver a entrar
+### Notas importantes
+
+1. **El E2 decae del modo USB** tras un periodo de inactividad. 
+   El lector envia keepalive cada 3 segundos.
+
+2. El comando `0xA5` del software oficial eLink era un probe del 
+   chip FTDI, NO del PIC. El PIC espera framing "EL".
+
+3. Los datos de consumo se mapean desde el paquete de radio 433MHz 
+   (8 bytes) a 5 bytes internos (mem_35..39). La formula de calculo 
+   viene de rtl_433: `current = ADC / 2^(15-exponent)`.
+
+## Estructura del repo
+
+```
+efergy_e2_reader.py        - Lector principal (nuevo)
+PROTOCOLO_FIRMWARE.md      - Analisis del firmware PIC (nuevo)
+efergy_e2_protocol.md      - Info de protocolo (anterior)
+DESCUBRIMIENTO_PROTOCOLO.md - Descubrimiento del 0xA5 (anterior)
+SOLUCION_FINAL.md          - Guia anterior
+efergy_reader_final.py     - Lector anterior (0xA5, obsoleto)
+efergy_e2_advanced.py      - Tester avanzado anterior
+efergy_interactive.py      - Herramienta interactiva anterior
 ```
 
-3. Probar lectura del dispositivo:
-```bash
-python3 efergy_reader.py --test
-```
+## Fuentes
 
-4. Ejecutar el bridge MQTT:
-```bash
-python3 efergy_mqtt.py -m <IP_MQTT_BROKER> -u <usuario> --mqtt-password <contraseña>
-```
-
-### Opción 2: Docker (Recomendado)
-
-1. Editar `docker-compose.yml` con tu configuración MQTT:
-```yaml
-environment:
-  - MQTT_BROKER=192.168.1.100  # IP de tu broker MQTT
-  - MQTT_USER=tu_usuario       # Si usas autenticación
-  - MQTT_PASSWORD=tu_password  # Si usas autenticación
-```
-
-2. Construir y ejecutar:
-```bash
-docker-compose up -d
-```
-
-3. Ver logs:
-```bash
-docker-compose logs -f
-```
-
-## Uso del script Python standalone
-
-### Leer datos en tiempo real
-```bash
-python3 efergy_reader.py
-```
-
-### Opciones disponibles
-```bash
-python3 efergy_reader.py -p /dev/ttyUSB0 -i 2  # Leer cada 2 segundos
-python3 efergy_reader.py --test                 # Modo test: una lectura
-```
-
-### Bridge MQTT con opciones
-```bash
-python3 efergy_mqtt.py \
-  -p /dev/ttyUSB0 \
-  -m 192.168.1.100 \
-  --mqtt-port 1883 \
-  -u usuario \
-  --mqtt-password contraseña \
-  -n efergy_e2 \
-  -i 1
-```
-
-## Configuración en Home Assistant
-
-Una vez ejecutando, los sensores aparecerán automáticamente en Home Assistant gracias a MQTT Discovery:
-
-- `sensor.efergy_power` - Potencia actual en Watts
-- `sensor.efergy_current` - Corriente en Amperios
-- `sensor.efergy_energy` - Energía acumulada en kWh
-
-### Crear tarjeta de energía
-
-En Home Assistant, puedes agregar una tarjeta:
-
-```yaml
-type: entities
-title: Consumo Eléctrico Efergy
-entities:
-  - entity: sensor.efergy_power
-    name: Potencia
-  - entity: sensor.efergy_current
-    name: Corriente
-  - entity: sensor.efergy_energy
-    name: Energía Total
-```
-
-## Troubleshooting
-
-### No se detecta el dispositivo USB
-```bash
-# Verificar conexión USB
-lsusb | grep -i "ftdi\|efergy"
-
-# Verificar puerto serial
-ls -l /dev/ttyUSB*
-
-# Verificar permisos
-groups  # Debe aparecer 'dialout'
-```
-
-### Error de permisos
-```bash
-sudo usermod -a -G dialout $USER
-# Reiniciar sesión
-```
-
-### Docker no puede acceder al USB
-```bash
-# Verificar que el dispositivo esté en el path correcto
-ls -l /dev/ttyUSB0
-
-# Si es otro puerto, editar docker-compose.yml
-```
-
-### No aparecen sensores en Home Assistant
-1. Verificar que MQTT esté configurado en Home Assistant
-2. Verificar logs del bridge: `docker-compose logs -f`
-3. Comprobar conexión MQTT: `mosquitto_sub -h <broker> -t "homeassistant/#" -v`
-
-## Protocolo Efergy E2
-
-El Efergy E2 envía paquetes de 9 bytes por serial a 19200 baud:
-- Byte 0: Start byte (0x51)
-- Bytes 1-3: Corriente (raw)
-- Bytes 4-6: Potencia (raw)
-- Bytes 7-8: Checksum/Status
-
-**Nota:** Los valores raw se convierten usando fórmulas específicas. Si los valores no son correctos, puede que necesites ajustar las fórmulas en `efergy_reader.py`.
-
-## Servicio systemd (alternativa a Docker)
-
-Crear `/etc/systemd/system/efergy-mqtt.service`:
-
-```ini
-[Unit]
-Description=Efergy E2 MQTT Bridge
-After=network.target
-
-[Service]
-Type=simple
-User=arkantu
-WorkingDirectory=/home/arkantu/docker/efergy
-ExecStart=/usr/bin/python3 /home/arkantu/docker/efergy/efergy_mqtt.py -m localhost
-Restart=always
-RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Activar:
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable efergy-mqtt
-sudo systemctl start efergy-mqtt
-sudo systemctl status efergy-mqtt
-```
-
-## Contribuir
-
-Si encuentras problemas o tienes mejoras, abre un issue o pull request.
-
-## Licencia
-
-MIT
+- Firmware dump + disassembly: https://github.com/iduno/efergy-e2-classic
+- Decoder RTL-SDR: https://github.com/merbanan/rtl_433
+- Decoder Arduino: https://github.com/micooke/efergy
+- Decoder original: https://github.com/magellannh/RPI_Efergy
