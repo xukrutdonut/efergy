@@ -1,0 +1,7 @@
+# Efergy E2 Classic - Lector USB + Home Assistant
+
+__pycache__/
+*.pyc
+*.pyo
+.env
+*.log
