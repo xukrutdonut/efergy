@@ -82,7 +82,9 @@ def do_probe(ser):
     return None
 
 def keepalive(ser):
-    send_cmd(ser, CMD_CONFIG, 0x01, timeout=0.3, max_bytes=4)
+    # El probe (0x01) cada ~10s mantiene activo el modo USB.
+    # (0x04/0x01 mató la sesión a los ~15s: NO enviarlo)
+    send_cmd(ser, CMD_PROBE, 0x00, timeout=0.4, max_bytes=4)
 
 def decode_current(adc_high, adc_low, exp_byte):
     if adc_high == 0 and adc_low == 0:
@@ -148,7 +150,7 @@ def ha_post_state(entity_id, value, attrs=None, friendly_name=None):
             },
             method='POST')
         with urllib.request.urlopen(req, timeout=8) as resp:
-            if resp.status == 200:
+            if resp.status in (200, 201):
                 return True
             log.error(f"HA API {entity_id}: HTTP {resp.status}")
             return False
@@ -212,6 +214,7 @@ def main():
     ser = None
     last_keepalive = 0
     last_poll = 0
+    miss_count = 0
     last_power = None
 
     while running:
@@ -224,7 +227,14 @@ def main():
                 time.sleep(5)
                 continue
             time.sleep(0.5)
-            dev_id = do_probe(ser)
+            try:
+                dev_id = do_probe(ser)
+            except serial.SerialException as e:
+                log.warning(f"Probe/disconnect: {e}")
+                ser.close()
+                ser = None
+                time.sleep(2)
+                continue
             if dev_id is None:
                 log.error("Probe fallo, reintentando...")
                 ser.close()
@@ -245,8 +255,8 @@ def main():
                 ser = None
                 continue
 
-        # Poll datos (cada 30s - los datos horarios no cambian mas rapido)
-        if now - last_poll >= 30.0:
+        # Poll datos (cada 15s - los datos horarios no cambian mas rapido)
+        if now - last_poll >= 15.0:
             try:
                 records = read_hourly(ser)
                 if records:
@@ -279,6 +289,17 @@ def main():
                                  'hourly': hourly})
                         log.info(f"HA publicado: {current_power:.1f}W ({current_A:.3f}A) ok={ha_ok}")
                         last_power = current_power
+                    miss_count = 0
+                else:
+                    miss_count += 1
+                    log.warning(f"Sin datos de E2 (miss {miss_count}/3)")
+                    if miss_count >= 3:
+                        log.error("E2 sin respuesta; cerrando puerto y reintentando")
+                        ser.close()
+                        ser = None
+                        last_poll = 0
+                        time.sleep(2)
+                        continue
 
                 last_poll = now
             except serial.SerialException as e:
