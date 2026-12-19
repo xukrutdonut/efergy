@@ -13,7 +13,7 @@ services:
       - "--ha-url"
       - "http://192.168.0.193:8123"
       - "--ha-token"
-      - "REDACTED_TOKEN"
+      - "${HA_TOKEN}"
       - "--voltage"
       - "230"
       - "--debug"
