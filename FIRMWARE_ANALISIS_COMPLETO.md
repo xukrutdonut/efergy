@@ -170,8 +170,8 @@ Arquitectura actual (versión 2026-12-19, la de `.104:~/workspace/efergy/`):
 ## 7. Lo que queda pendiente (para futuras sesiones)
 
 1. **Trazar el mecanismo fino** de por qué los frames de probe reinician la cuenta atrás de `mem_135` (¿la ISR recarga mem_135 al procesar un frame válido? ¿hay un timer que se resetea?). El resultado empírico está probado; falta el mecanismo exacto en asm.
-2. **Wake sin replug:** probar `echo 0/1 > /sys/bus/usb/devices/1-1.3/authorized` (reset USB del FT232R) sobre un E2 dormido. Si el reset USB produce un flanco en RC2 (vía alimentación del FTDI), podría despertar el E2. **No probado todavía** (requiere un E2 dormido para no interrumpir sesión activa).
-3. **Servicio systemd** en .104 para arranque automático tras reboot (el repo ya tiene `efergy-e2-ha.service`, falta instalarlo y verificar).
+2. ~~**Wake sin replug:** probar `echo 0/1 > /sys/bus/usb/devices/1-1.3/authorized` (reset USB del FT232R) sobre un E2 dormido.~~ **TESTEADO 2026-12-22 — NEGATIVO.** E2 dormido (hueco de ~30 min sin keep-alive tras sesión válida). Reset USB vía `authorized` sysfs con sudo en .104: el FT232R se reenumeró correctamente (`ttyUSB0` reapareció, dmesg `authorized to connect`), pero el probe siguió fallando en bucle. **Conclusión:** el reset USB del FTDI no produce el flanco en RC2 que despertaría el latch del PIC — coherente con §3 (el latch es del PIC; alimentar/re-enumerar el FTDI no basta). **El replug físico sigue siendo el único wake garantizado.**
+3. ~~**Servicio systemd** en .104 para arranque automático tras reboot~~ **RESUELTO 2026-12-22 con cron:** .104 (DietPi ARM64) no tiene dbus funcional para unidades de usuario (`systemctl` falla con *Failed to connect to system scope bus*), así que el arranque automático se hace con **cron watchdog**: `@reboot` + `*/5 * * * *` → `~/efergy/start_daemon.sh` (idempotente: sale si el daemon ya corre; lee el token de `~/efergy/ha_token`, chmod 600). Validado en producción: daemon vivo (pid estable), probe OK, publicación HA 200.
 
 ---
 
