@@ -196,19 +196,17 @@ espera comandos con framing "EL".
 
 ## Estado
 
-- [x] Baudrate confirmado: 19200
+- [x] Baudrate confirmado: 38400 (no 19200; Fosc real 8 MHz) — ver PROTOCOLO_VALIDADO.md
 - [x] Framing confirmado: "EL" (0x45 0x4C)
-- [x] Comando de datos: 0x00 con param 0x0F
-- [x] Formato de respuesta: 9 bytes
-- [x] Mapeo de datos: mem_35..39 -> 5 bytes de consumo
-- [x] Keepalive necesario (timeout del modo USB)
-- [ ] Validacion empirica con hardware real (PENDIENTE)
-- [ ] Confirmar cual de los 5 bytes es el exponente
-- [ ] Correlacionar lecturas con consumo real conocido
+- [x] Comando de datos: histórico horario 0x03 (24 slots × 3 bytes); el 0x00/0x0F de 9 bytes no se observa en hardware
+- [x] Formato de respuesta: probe 0x01 → 4 bytes con ID (0xA5 E2 Classic)
+- [x] Mapeo de datos: ADC + exponente por slot horario → amperios → vatios
+- [x] Keepalive necesario (timeout del modo USB); el dispositivo se cuelga y requiere corte de VBUS
+- [x] Validacion empirica con hardware real (28-dic-2026, PROTOCOLO_VALIDADO.md)
+- [x] Confirmar cual de los 5 bytes es el exponente → por slot: byte 2 ( signed, base 2^(15-exp))
+- [x] Correlacionar lecturas con consumo real conocido (daemon en producción desde 27-dic-2026)
 
 ## Siguiente paso
 
-Ejecutar `python3 efergy_e2_reader.py` con el E2 conectado y 
-verificar que responde al framing "EL". Si responde, usar 
-`--scan` para mapear todos los comandos y `--debug` para ver 
-TX/RX en detalle.
+Daemon de producción: `efergy_e2_ha.py` (probe 0x01 cada 10 s, histórico 0x03 cada
+15 s, publicación REST a HA, auto-reinicio del puerto USB tras 15 probes fallidos).

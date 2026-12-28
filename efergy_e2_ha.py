@@ -181,6 +181,36 @@ def open_serial():
             time.sleep(2)
     return None
 
+
+def usb_power_cycle():
+    """Reinicio electrico del puerto USB del FTDI via sysfs (unbind/bind).
+
+    El E2 se queda colgado del bus y solo revive con un corte de VBUS real;
+    unbind/bind del dispositivo FTDI (0403:6001) lo consigue sin manos.
+    Requiere sudo sin contrasena (DietPi en la RPi3b-4).
+    """
+    import glob, subprocess
+    for dev in glob.glob('/sys/bus/usb/devices/*'):
+        try:
+            vid = open(dev + '/idVendor').read().strip()
+            pid = open(dev + '/idProduct').read().strip()
+        except OSError:
+            continue
+        if vid == '0403' and pid == '6001':
+            name = dev.rstrip('/').split('/')[-1]
+            for op in ('unbind', 'bind'):
+                try:
+                    subprocess.run(
+                        ['sudo', '-n', 'tee', f'/sys/bus/usb/drivers/usb/{op}'],
+                        input=name.encode(), timeout=5,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except Exception as e:
+                    log.warning(f"usb_power_cycle {op} {name}: {e}")
+                time.sleep(1.5)
+            log.info(f"Puerto USB {name} reiniciado (unbind/bind)")
+            return
+    log.warning("usb_power_cycle: FTDI 0403:6001 no encontrado en sysfs")
+
 def main():
     global running, HA_URL, HA_TOKEN, VOLTAGE, POLL_INTERVAL, PORT
     signal.signal(signal.SIGTERM, signal_handler)
@@ -216,6 +246,8 @@ def main():
     last_poll = 0
     miss_count = 0
     last_power = None
+    probe_fails = 0
+    USB_CYCLE_AFTER = 15  # tras ~45s de probes fallidos: reinicio electrico del puerto USB
 
     while running:
         now = time.time()
@@ -229,18 +261,27 @@ def main():
             time.sleep(0.5)
             try:
                 dev_id = do_probe(ser)
-            except serial.SerialException as e:
+            except (serial.SerialException, OSError) as e:
                 log.warning(f"Probe/disconnect: {e}")
-                ser.close()
+                try:
+                    ser.close()
+                except OSError:
+                    pass
                 ser = None
                 time.sleep(2)
                 continue
             if dev_id is None:
-                log.error("Probe fallo, reintentando...")
+                probe_fails += 1
+                log.error(f"Probe fallo ({probe_fails}), reintentando...")
                 ser.close()
                 ser = None
+                if probe_fails >= USB_CYCLE_AFTER:
+                    log.error("Probe fallido repetidamente: reinicio electrico del puerto USB")
+                    usb_power_cycle()
+                    probe_fails = 0
                 time.sleep(3)
                 continue
+            probe_fails = 0
             last_keepalive = now
 
         # Keep-alive
@@ -249,9 +290,12 @@ def main():
                 keepalive(ser)
                 last_keepalive = now
                 log.debug("Keep-alive enviado")
-            except serial.SerialException as e:
+            except (serial.SerialException, OSError) as e:
                 log.error(f"Keep-alive fallo: {e}")
-                ser.close()
+                try:
+                    ser.close()
+                except OSError:
+                    pass
                 ser = None
                 continue
 
@@ -302,9 +346,12 @@ def main():
                         continue
 
                 last_poll = now
-            except serial.SerialException as e:
+            except (serial.SerialException, OSError) as e:
                 log.error(f"Poll fallo: {e}")
-                ser.close()
+                try:
+                    ser.close()
+                except OSError:
+                    pass
                 ser = None
                 continue
             except Exception as e:
