@@ -95,6 +95,27 @@ def decode_current(adc_high, adc_low, exp_byte):
         return None
     return adc / (1 << (15 - exp))
 
+def read_instant(ser):
+    """Potencia instantanea real via cmd 0x07 (W = ADC/32).
+
+    Validado 28-dic-2026: ADC 0x528F=21135 -> 660.5 W, coincide con el lector
+    Efergy (0.660 kW) con el aire acondicionado enchufado. El tercer byte
+    (0x09) se registra sin usar por si hace falta calibrar despues.
+    """
+    try:
+        ser.reset_input_buffer()
+        ser.write(bytes([0x45, 0x4C, 0x07, 0x00]))
+        ser.flush()
+        time.sleep(0.5)
+        r = ser.read(16)
+    except (serial.SerialException, OSError):
+        return None
+    if len(r) >= 7 and r[0] == 0x45 and r[1] == 0x4C and r[2] == 0x07:
+        adc = (r[4] << 8) | r[5]
+        return adc / 32.0
+    return None
+
+
 def read_hourly(ser):
     resp = send_cmd(ser, CMD_DATA_OFFSET, 0x00, timeout=2.0, max_bytes=80)
     if not resp or len(resp) < 8:
@@ -302,6 +323,12 @@ def main():
         # Poll datos (cada 15s - los datos horarios no cambian mas rapido)
         if now - last_poll >= 15.0:
             try:
+                inst_w = read_instant(ser)
+                if inst_w is not None:
+                    ha_post_state_async('sensor.efergy_e2_power_instant', inst_w,
+                        {'unit_of_measurement': 'W', 'device_class': 'power',
+                         'state_class': 'measurement',
+                         'friendly_name': 'Efergy Potencia Instantánea Real'})
                 records = read_hourly(ser)
                 if records:
                     # Ultimo slot con datos = consumo actual

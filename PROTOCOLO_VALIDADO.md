@@ -31,6 +31,7 @@ Comandos PC→PIC: `45 4C <cmd> <param>` ('E','L'). Respuestas PIC→PC empiezan
 | 0x08 | 0x00 | `45 4C 08 00` | `45 4C 08 00 YY MM DD hh mm` (9 bytes) | RTC del sensor. En la unidad de producción va ~5 semanas atrasado; no usar para timestamps. |
 | 0x02 | 0x00 | `45 4C 02 00` | `45 4C 02 00` + 6 bytes | Lectura almacenada (formato no mapeado). |
 | 0x03 | 0x00 | `45 4C 03 00` | `45 4C 03 00` + 24 slots × 3 bytes | Histórico horario (ver abajo). Comando de trabajo del daemon. |
+| 0x05/0x06/0x07 | 0x00 | `45 4C 0<567> 00` | `45 4C 0<567> 00` + 3 bytes | Contadores/lentas: 0x05 y 0x06 estáticos en observación de 2 min; 0x07 es la **potencia instantánea real** con escala W = ADC/32 (ADC 16 bits BE en bytes 4-5; byte 6 = exponente sin usar). Validado: ADC 0x528F → 660.5 W vs lector Efergy 0.660 kW con aire acondicionado enchufado. |
 
 ## Registro horario (cmd 0x03)
 
@@ -61,6 +62,11 @@ slots como "consumo diario" (media móvil 24 h en W).
 - El daemon de producción, tras 15 probes fallidos seguidos (~45 s), lanza solo el
   `unbind/bind` del FTDI (0403:6001) y sigue reintentando; además tolera errores
   termios/I-O del puerto tras re-enumeración sin morir.
+- 28-dic-2026 (tarde): 6 caídas en ~3 h, una cada ~10-20 min, incluso con el
+  keepalive activo. Sospecha: el probe de keepalive cada 10 s (el propio código
+  advierte que los probes mataban la sesión a los ~15 s); el poll de 15 s con 0x03
+  ya mantiene el modo USB vivo por sí solo. Pendiente de probar: quitar el
+  keepalive y observar.
 
 ## Diferencias con el análisis de firmware
 
